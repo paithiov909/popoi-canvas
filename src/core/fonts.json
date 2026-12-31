@@ -1,0 +1,35 @@
+[
+  {
+    "name": "Noto Sans JP",
+    "category": "ゴシック",
+    "weights": [100, 200, 300, 400, 500, 600, 700, 800, 900]
+  },
+  { "name": "Noto Serif JP", "category": "明朝", "weights": [200, 300, 400, 500, 600, 700, 800, 900] },
+  { "name": "Zen Kaku Gothic New", "category": "ゴシック", "weights": [300, 400, 500, 700, 900] },
+  { "name": "Zen Maru Gothic", "category": "ゴシック", "weights": [300, 400, 500, 700, 900] },
+  { "name": "Zen Old Mincho", "category": "明朝", "weights": [400, 500, 600, 700, 900] },
+  { "name": "Shippori Mincho", "category": "明朝", "weights": [400, 500, 600, 700, 800] },
+  { "name": "Kaisei Decol", "category": "明朝", "weights": [400, 500, 700] },
+  { "name": "Kaisei Tokumin", "category": "明朝", "weights": [400, 500, 700, 800] },
+  { "name": "Dela Gothic One", "category": "装飾・手書き", "weights": [400] },
+  { "name": "Reggae One", "category": "装飾・手書き", "weights": [400] },
+  { "name": "RocknRoll One", "category": "装飾・手書き", "weights": [400] },
+  { "name": "DotGothic16", "category": "装飾・手書き", "weights": [400] },
+  { "name": "Yuji Syuku", "category": "装飾・手書き", "weights": [400] },
+  { "name": "Yuji Boku", "category": "装飾・手書き", "weights": [400] },
+  { "name": "M PLUS 1p", "category": "ゴシック", "weights": [100, 300, 400, 500, 700, 800, 900] },
+  {
+    "name": "M PLUS Rounded 1c",
+    "category": "ゴシック",
+    "weights": [100, 300, 400, 500, 700, 800, 900]
+  },
+  { "name": "Kosugi Maru", "category": "ゴシック", "weights": [400] },
+  { "name": "Hachi Maru Pop", "category": "装飾・手書き", "weights": [400] },
+  { "name": "Mochiy Pop One", "category": "装飾・手書き", "weights": [400] },
+  { "name": "Yusei Magic", "category": "装飾・手書き", "weights": [400] },
+  { "name": "Inter", "category": "欧文", "weights": [100, 200, 300, 400, 500, 600, 700, 800, 900] },
+  { "name": "Montserrat", "category": "欧文", "weights": [100, 200, 300, 400, 500, 600, 700, 800, 900] },
+  { "name": "Playfair Display", "category": "欧文", "weights": [400, 500, 600, 700, 800, 900] },
+  { "name": "Bebas Neue", "category": "欧文", "weights": [400] },
+  { "name": "Space Mono", "category": "欧文", "weights": [400, 700] }
+]
