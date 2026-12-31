@@ -5,7 +5,7 @@ import { Artwork, type Nodes } from '../render/Artwork'
 import { prepare, type Resources } from '../render/resources'
 import { container, type Doc } from '../core/model'
 import { find, locked, overlap, parents, translated, type Point, type Box } from '../core/queries'
-import type { Editor } from '../core/editor'
+import type { Editor, Preview } from '../core/editor'
 import { report, run } from './controls'
 import type { View, ViewChange } from './view'
 const Drawing = memo(Artwork, (a, b) => a.doc === b.doc && a.resources === b.resources)
@@ -15,19 +15,28 @@ type Props = {
   nodes: Nodes
   view: View
   change: ViewChange
-  onReady: (d: Doc) => void
+  onPending: () => void
+  onReady: (d: Doc, preview: Preview, scale: number, error: string) => void
   onScale: (s: number) => void
   children: ReactNode
 }
-export function Workspace({ editor, nodes, view, change, onReady, onScale, children }: Props) {
+export function Workspace({
+  editor,
+  nodes,
+  view,
+  change,
+  onPending,
+  onReady,
+  onScale,
+  children,
+}: Props) {
   const { doc: d, ids, preview } = editor.getState()
   const host = useRef<HTMLDivElement>(null),
     tr = useRef<Konva.Transformer>(null),
     art = useRef<Konva.Layer>(null)
   const [size, setSize] = useState({ w: 0, h: 0 }),
     [loaded, setLoaded] = useState<{ doc?: Doc; res: Resources }>({ res: empty }),
-    [ready, setReady] = useState(false)
-  const [renderError, setRenderError] = useState('')
+    [rendered, setRendered] = useState<{ doc: Doc; preview: Preview; scale: number; error: string }>()
   const [area, setArea] = useState<Box>(),
     [space, setSpace] = useState(false)
   const gesture = useRef<{ start: Point; mode: string; multi: boolean; delta: Point } | null>(null)
@@ -60,21 +69,22 @@ export function Workspace({ editor, nodes, view, change, onReady, onScale, child
           setLoaded({ doc: d, res })
         }
       })
-      .catch(report)
+      .catch((error) => {
+        if (active) setLoaded({ doc: d, res: { ...empty, errors: [String(error)] } })
+      })
     return () => {
       active = false
     }
   }, [d])
   useLayoutEffect(() => {
-    setReady(false)
+    onPending()
+    setRendered(undefined)
     if (loaded.doc !== d) return
     art.current?.draw()
     const error = fault.current || loaded.res.errors.join(' / ')
-    setRenderError(error)
     if (error) report(error)
     const frame = requestAnimationFrame(() => {
-      onReady(d)
-      setReady(!error)
+      setRendered({ doc: d, preview, scale, error })
     })
     return () => cancelAnimationFrame(frame)
   }, [loaded, d, preview, scale])
@@ -238,7 +248,14 @@ export function Workspace({ editor, nodes, view, change, onReady, onScale, child
       ),
     )
   }
-  const status = ready && loaded.doc === d
+  const current =
+    rendered?.doc === d && rendered.preview === preview && rendered.scale === scale
+      ? rendered
+      : undefined
+  // Notify layout consumers only after React has committed the ready marker to the DOM.
+  useLayoutEffect(() => {
+    if (current) onReady(current.doc, current.preview, current.scale, current.error)
+  }, [current])
   return (
     <main
       className={(preview ? 'preview ' + preview + ' ' : '') + (hand ? 'hand' : '')}
@@ -256,8 +273,8 @@ export function Workspace({ editor, nodes, view, change, onReady, onScale, child
       <div
         id={preview ? 'preview' : 'artboard'}
         className={'board ' + (!preview && d.transparent ? 'checker' : '')}
-        data-render-ready={status}
-        data-render-error={loaded.doc === d ? renderError : ''}
+        data-render-ready={!!current && !current.error}
+        data-render-error={current?.error ?? ''}
         data-width={d.width}
         data-height={d.height}
         data-scale={scale}

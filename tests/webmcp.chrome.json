@@ -1,0 +1,9 @@
+{
+  "browser": {
+    "browserName": "chromium",
+    "launchOptions": {
+      "channel": "chrome",
+      "args": ["--enable-blink-features=WebMCP,WebMCPTesting"]
+    }
+  }
+}

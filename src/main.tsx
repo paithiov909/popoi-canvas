@@ -1,4 +1,3 @@
-import { createRoot } from 'react-dom/client'
 import { useState, useSyncExternalStore, useEffect, useRef } from 'react'
 import {
   ChevronDown,
@@ -23,18 +22,19 @@ import {
   Clipboard,
   X,
 } from 'lucide-react'
-import { Editor, type Preview } from './core/editor'
+import type { Editor, Preview } from './core/editor'
 import { type Doc } from './core/model'
-import { mountain } from './demos'
-import { autosave, deserialize, restore, saveProject } from './io'
+import { autosave, deserialize, saveProject } from './io'
 import { Workspace } from './ui/Workspace'
 import { Toolbar, LayersPanel } from './ui/Panels'
 import { Inspector } from './ui/Inspector'
 import { Dialogs, placeImage, type Dialog } from './ui/Dialogs'
 import { Button, Field, errorEvent, report, run } from './ui/controls'
 import { defaultView, type View } from './ui/view'
+import { browserTools, sceneMonitor, WebMCPTools } from './webmcp/bridge'
+import type { Nodes } from './render/Artwork'
 import './style.css'
-function App({ editor, warning }: { editor: Editor; warning: string }) {
+export function App({ editor, warning }: { editor: Editor; warning: string }) {
   const { doc: d, ids, preview } = useSyncExternalStore(editor.subscribe, editor.getState)
   const [menu, setMenu] = useState(''),
     [dialog, setDialog] = useState<Dialog>(),
@@ -43,7 +43,9 @@ function App({ editor, warning }: { editor: Editor; warning: string }) {
     [ready, setReady] = useState<Doc>(),
     [notice, notify] = useState(warning),
     [saved, setSaved] = useState<Doc>()
-  const [nodes] = useState(() => new Map())
+  const [nodes] = useState<Nodes>(() => new Map())
+  const [monitor] = useState(() => sceneMonitor(editor))
+  const [mcpStatus, setMcpStatus] = useState('登録中')
   const openFile = useRef<HTMLInputElement>(null)
   const change = (v: Partial<View>) => setView((old) => ({ ...old, ...v }))
   const reset = (zoom = 0) => change({ zoom, pan: { x: 0, y: 0 } })
@@ -64,6 +66,9 @@ function App({ editor, warning }: { editor: Editor; warning: string }) {
     if (full) await document.documentElement.requestFullscreen()
     else if (!mode && document.fullscreenElement) await document.exitFullscreen()
   }
+  const [tools] = useState(() =>
+    browserTools(editor, nodes, { replace, preview: previewMode, waitForRender: monitor.waitForRender }),
+  )
   useEffect(() => {
     if (warning && !editor.canUndo) return
     const save = () =>
@@ -200,6 +205,7 @@ function App({ editor, warning }: { editor: Editor; warning: string }) {
         if (!dialog && !preview) for (const file of e.dataTransfer.files) run(() => load(file))
       }}
     >
+      <WebMCPTools tools={tools} onStatus={setMcpStatus} />
       {!preview && (
         <>
           <header className="topbar">
@@ -282,6 +288,8 @@ function App({ editor, warning }: { editor: Editor; warning: string }) {
                     <Clipboard />
                     貼り付け<small>Ctrl V</small>
                   </Button>
+                  <hr />
+                  <small role="status">WebMCP · {mcpStatus}</small>
                 </div>
               )}
             </div>
@@ -350,7 +358,15 @@ function App({ editor, warning }: { editor: Editor; warning: string }) {
           <LayersPanel editor={editor} />
         </>
       )}
-      <Workspace {...{ editor, view, change, nodes }} onReady={setReady} onScale={setScale}>
+      <Workspace
+        {...{ editor, view, change, nodes }}
+        onPending={monitor.invalidate}
+        onReady={(doc, mode, zoom, error) => {
+          monitor.update(doc, mode, zoom, error)
+          setReady(doc)
+        }}
+        onScale={setScale}
+      >
         <Toolbar {...{ editor, view, change, ...menuProps }} image={() => show('add')} />
       </Workspace>
       {!preview && (
@@ -421,16 +437,3 @@ function App({ editor, warning }: { editor: Editor; warning: string }) {
     </div>
   )
 }
-const root = createRoot(document.getElementById('root')!)
-if (import.meta.hot) import.meta.hot.dispose(() => root.unmount())
-async function start() {
-  let doc,
-    warning = ''
-  try {
-    doc = await restore()
-  } catch {
-    warning = '自動保存の復元に失敗しました。'
-  }
-  root.render(<App editor={new Editor(doc ?? mountain())} warning={warning} />)
-}
-start()

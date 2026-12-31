@@ -243,9 +243,9 @@ export class Editor {
       this.selected().map((o) => ({ id: o.id, attrs: translated(this.state.doc, o, delta) })),
     )
   }
-  removeObjects() {
+  removeObjects(ids = this.state.ids) {
     const d = this.state.doc,
-      del = new Set(branch(d, idsOf(this.selected())))
+      del = new Set(branch(d, idsOf(roots(d, ids).filter((o) => !locked(d, o)))))
     this.commit(
       d.objects.filter((o) => !del.has(o)),
       [],

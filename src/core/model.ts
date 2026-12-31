@@ -226,7 +226,7 @@ const attrSchema = z
   .partial()
   .strict()
 export type Attrs = z.infer<typeof attrSchema>
-const itemSchema = z.object({
+export const itemSchema = z.object({
   id,
   name: z.string(),
   type: z.enum(types),
@@ -238,7 +238,7 @@ const itemSchema = z.object({
 })
 export type Item = z.infer<typeof itemSchema>
 const size = z.int().min(1).max(16384)
-const docSchema = z.object({
+export const docSchema = z.object({
   version: z.literal(1),
   name: z.string(),
   width: size,

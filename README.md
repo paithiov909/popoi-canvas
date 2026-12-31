@@ -110,7 +110,81 @@ npx --yes --package @playwright/cli playwright-cli -s=popoi-check close
 
 The check opens each sample, saves a JSON file, edits the document, reopens the file, captures the actual-size preview and compares the decoded screenshot against downloaded PNG pixels. Different browser engines or color management settings may affect pixel equality.
 
-## Architecture and future WebMCP adapter
+## WebMCP
+
+A WebMCP-capable browser exposes this editor's tools through the [Chrome imperative API](https://developer.chrome.com/docs/ai/webmcp/imperative-api?hl=en). The React integration uses [use-webmcp-tool](https://www.npmjs.com/package/use-webmcp-tool) to register them with `document.modelContext` and release the registrations on unmount. The tools remain available in preview mode.
+
+1. Open the editor over HTTPS or localhost. Where WebMCP is experimental, follow [Chrome's setup instructions](https://developer.chrome.com/docs/ai/webmcp?hl=en). For local Chrome testing, enable `chrome://flags/#enable-webmcp-testing` and relaunch.
+2. Check the bottom of **ファイル**. The registered count should be 19. Automation can wait for `#webmcp[data-status="ready"]` to be **attached**. This status element is hidden. Its data attributes include `status`, `registered` and `error`. A browser without the API reports `unavailable` and retains the GUI.
+3. Use a WebMCP-aware browser agent in the same tab. No remote MCP endpoint, API key or extension is required by the app. The browser or agent must support tool discovery and invocation. The app does not opt into cross-origin tool exposure.
+
+The agent can read the current artwork, including embedded assets on explicit project reads, and can edit it, invoke history and request file downloads. Use trusted agents. Tool results can contain untrusted strings from imported files. Treat these as artwork content. Save important work before switching documents. Edits and project replacements share the GUI's history and local autosave slot.
+
+### Tool catalog
+
+All names have a `popoi_` prefix. Discover the current input schemas with `await document.modelContext.getTools()`. Argument validation runs before the command. A batch of additions or patches commits as a single undo step. The editor uses pixels, local parent coordinates, degrees and opacity in the 0–1 range.
+
+| Tool | Inputs and results |
+| --- | --- |
+| `popoi_get_document` | Default summary includes layers, selection IDs, asset IDs and history state. Use `detail: "objects"` with optional `ids`, `offset` and `limit` (1–500), or `detail: "project"` for the full project including asset bytes. |
+| `popoi_create_document` | Start a document with optional name, size, background, transparency and guides. Returns the first layer ID in `layers[0].id`. |
+| `popoi_configure_document` | Patch document properties with optional `scaleObjects`. Guides are arrays under `guides.x` and `guides.y`. |
+| `popoi_open_project`, `popoi_save_project` | Open a v1 project from a `json` string or request a browser download of the current project. |
+| `popoi_add_objects` | Pass an `objects` array. Each entry has a required `type` and optional `id`, `name`, `parent`, flags and `attrs`. Use explicit IDs to reference a parent in the same batch. Omitted parents use the top unlocked layer of the current document. Returns `addedIds` in input order. |
+| `popoi_update_objects` | Pass `changes` with unique existing IDs and partial fields. Arrays such as stops and filters replace the whole array. Unlock before editing. Both add and update accept `assets` mapping new IDs to embedded raster data URLs. Use `attrs.image` or `attrs.pattern` to reference them. |
+| `popoi_remove_objects` | Delete `ids` and their descendants. |
+| `popoi_set_selection` | Select `ids` or clear with an empty array. |
+| `popoi_edit_selection` | Choose `action` from duplicate, group, ungroup, move (with delta.x and delta.y), reparent (with parent ID), top, up, down and bottom. |
+| `popoi_align_selection` | Set axis x/y, mode start/center/end/distribute/gap and relativeTo canvas/selection. Specify the gap in pixels for gap mode. |
+| `popoi_repeat_selection` | Specify columns, rows, dx, dy, angle and scale. Set circular to true for an orbit with optional cx, cy and rotate. |
+| `popoi_history` | Use action undo or redo. |
+| `popoi_measure_objects` | Wait for layout and measure 1–100 IDs or the current selection. Includes text metrics. Set includeAttrs for resolved defaults. |
+| `popoi_list_fonts`, `popoi_load_font` | Search by query or preload a catalog family, weight and sample. Remote families use Google Fonts. |
+| `popoi_describe_filters` | Get the supported filter entries and their parameter defaults. |
+| `popoi_set_preview` | Set mode fit, actual or edit. Returns the rendered dimensions, scale and capture selector. |
+| `popoi_export_image` | Return an MCP image block by default, or request a file with delivery download. Supports PNG/JPEG, transparent, scale, quality, scope all/selection/region and region x/y/width/height. Large images are better downloaded. |
+
+### Example
+
+In a WebMCP-enabled tab, the following DevTools example reads the active document, adds a text object and measures it. It creates one undoable edit. Tool clients should discover handles from the current page and refresh them after navigation or re-registration.
+
+```js
+const api = document.modelContext
+const tools = await api.getTools()
+async function call(name, input = {}) {
+  const tool = tools.find(t => t.name === 'popoi_' + name)
+  if (!tool) throw new Error('Tool unavailable: ' + name)
+  const raw = await api.executeTool(tool, input)
+  const result = typeof raw === 'string' ? JSON.parse(raw) : raw
+  const block = result.content[0]
+  if (result.isError) throw new Error(block.text)
+  return block.type === 'image' ? block : JSON.parse(block.text)
+}
+
+const current = await call('get_document')
+const { addedIds } = await call('add_objects', {
+  objects: [{
+    type: 'Text', name: '見出し',
+    attrs: { text: '冬の便り', x: 50, y: 50, fontFamily: 'Noto Serif JP', fontSize: 64 }
+  }]
+})
+console.log(await call('measure_objects', { ids: addedIds }))
+```
+
+Text blocks contain JSON on success. A failed operation returns an MCP error or a browser-level rejection. Measurement, alignment and preview wait up to 20 seconds for the relevant layout. Retry after inspecting the current state if the document changes during a wait. Cancellation stops pending waits and prevents a later download. Edits already committed are recoverable with undo.
+
+### WebMCP browser check
+
+Run this in a disposable Chrome profile with the dev server running. The CLI configuration enables experimental browser features only in the test session. This test replaces the profile's autosave, calls every tool through the native browser registry, checks GUI synchronization and writes files under `output/playwright/`.
+
+```sh
+mkdir -p output/playwright
+npx --yes --package @playwright/cli playwright-cli -s=popoi-mcp open http://localhost:5173/ --config=tests/webmcp.chrome.json
+npx --yes --package @playwright/cli playwright-cli -s=popoi-mcp run-code --filename=tests/webmcp-smoke.js
+npx --yes --package @playwright/cli playwright-cli -s=popoi-mcp close
+```
+
+## Architecture
 
 | Module | Responsibility |
 | --- | --- |
@@ -121,9 +195,10 @@ The check opens each sample, saves a JSON file, edits the document, reopens the 
 | [render/Artwork.tsx](src/render/Artwork.tsx) | Shared react-konva scene, cropping, paint, clipping and filter caches |
 | [render/resources.ts](src/render/resources.ts), [render/measure.ts](src/render/measure.ts) | Font and image readiness, HTML rasterization, layout queries |
 | [io.tsx](src/io.tsx) | JSON, idb-keyval persistence, image import and isolated export |
-| [main.tsx](src/main.tsx), [ui/](src/ui/) | React UI, Lucide icons, keyboard and pointer interactions |
+| [bootstrap.tsx](src/bootstrap.tsx), [main.tsx](src/main.tsx), [ui/](src/ui/) | React UI, Lucide icons, keyboard and pointer interactions |
+| [webmcp/tools.ts](src/webmcp/tools.ts), [webmcp/bridge.tsx](src/webmcp/bridge.tsx) | Validated tool descriptors, React registration, render synchronization and browser output |
 | [demos.ts](src/demos.ts) | Editable samples generated locally |
 
 The v1 project has a flat `objects` array. Each item has a stable ID, name, type, parent ID, visibility, lock, selectability and sparse `attrs`. Only Layer has a null parent. Sibling array order runs from back to front. Asset IDs resolve to raster data URLs. View, DOM and Konva instances stay outside the serialized model. Unknown versions are rejected. Introduce migrations before `parseDocument` when adding a new version.
 
-A future WebMCP adapter can receive the live `Editor` instance and node registry from the React composition root. Validate tool arguments, use `createDocument` and `editor.replace` for new projects, and call `addObjects`, `updateObjects`, `removeObjects`, `duplicateObjects`, `groupObjects`, `ungroupObjects`, `reparent`, `reorderObjects`, `align`, `repeat`, `setSelection`, `undo`, `redo` and `setPreviewMode` directly. Read snapshots through `getDocument` and `getSelection` and treat them as immutable. Wait for the corresponding scene revision before using `measureObjects` or `measureText`. Use `listFonts`, `loadFont` and `exportImage` for resource and output tools. No WebMCP server or arbitrary-script interface is registered.
+The WebMCP bridge receives the live `Editor` and node registry from the React composition root. Both the GUI and agent tools call the same editor, layout queries, font loader and isolated renderer. The bridge exposes named operations and JSON schemas. It accepts no user-provided executable code.
