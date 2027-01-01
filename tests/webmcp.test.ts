@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Editor } from '../src/core/editor'
+import { attributes } from '../src/core/model'
 import { find } from '../src/core/queries'
 import { createTools, type CanvasHost } from '../src/webmcp/tools'
 
@@ -160,4 +161,22 @@ test('alignment does not affect another selection after an asynchronous layout',
   editor.setSelection(['a'])
   await assert.rejects(operation, /選択/)
   assert.equal(editor.getDocument(), before)
+})
+
+test('WebMCP paths use solid fills by default and respect explicit stroke-only paths', async () => {
+  const { editor, call } = fixture()
+  const fill = '#abcdef'
+  await call('add_objects', {
+    objects: [
+      { id: 'solid', type: 'Path', attrs: { fill } },
+      { id: 'outline', type: 'Path', attrs: { fill, fillType: 'none' } },
+      { id: 'line', type: 'Line' },
+    ],
+  })
+  const attrs = (id: string) => attributes(find(editor.getDocument(), id)!)
+  assert.equal(attrs('solid').fillType, 'color')
+  assert.equal(attrs('solid').fill, fill)
+  assert.equal(attrs('solid').strokeWidth, 6)
+  assert.equal(attrs('outline').fillType, 'none')
+  assert.equal(attrs('line').fillType, 'none')
 })

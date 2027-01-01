@@ -365,7 +365,7 @@ export function make(
     Tag: { cornerRadius: 8 },
     Line: { strokeWidth: 6, fillType: 'none' },
     Arrow: { strokeWidth: 6, fill: '#192033' },
-    Path: { strokeWidth: 6, fillType: 'none' },
+    Path: { strokeWidth: 6 },
   }
   return {
     id: uid(),

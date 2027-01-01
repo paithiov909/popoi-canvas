@@ -197,7 +197,7 @@ export function createTools(host: CanvasHost): CanvasTool[] {
     ),
     tool(
       'add_objects',
-      '描画順に一括追加し、入力順のIDを返す。id 省略時は自動採番。parent は Layer なら null、他は省略時に最前面の未ロックレイヤー。同じバッチの親IDも使える。attrs の x,y は親のローカルpx、rotation は度、opacity は0〜1。RichText は text にHTML、css に宣言。Path は data にSVG d。image と pattern は素材ID。assets には新しいIDと画像データURLを指定。',
+      '描画順に一括追加し、入力順のIDを返す。id 省略時は自動採番。parent は Layer なら null、他は省略時に最前面の未ロックレイヤー。同じバッチの親IDも使える。attrs の x,y は親のローカルpx、rotation は度、opacity は0〜1。RichText は text にHTML、css に宣言。Path は data に SVG d を指定。既定は単色塗り。線のみなら fillType: "none"、塗りのみなら strokeWidth: 0 を指定。image と pattern は素材ID。assets には新しいIDと画像データURLを指定。',
       z.strictObject({
         objects: z.array(newItem).min(1).max(10000),
         assets: docSchema.shape.assets.optional(),
